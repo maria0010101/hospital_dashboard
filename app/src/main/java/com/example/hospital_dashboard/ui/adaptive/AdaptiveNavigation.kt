@@ -28,7 +28,12 @@ fun AdaptiveTabs(
 ) {
     when (size) {
         AdaptiveSize.Compact -> {
-            PrimaryScrollableTabRow(selectedTabIndex = selected, edgePadding = 8.dp, modifier = modifier) {
+            PrimaryScrollableTabRow(
+                selectedTabIndex = selected,
+                edgePadding = 8.dp,
+                modifier = modifier,
+                containerColor = MaterialTheme.colorScheme.background
+            ) {
                 DASHBOARD_TABS.forEachIndexed { i, t ->
                     Tab(selected = selected == i, onClick = { onSelect(i) }, text = { Text(t) })
                 }
@@ -37,6 +42,7 @@ fun AdaptiveTabs(
         else -> {
             NavigationRail(
                 modifier = modifier,
+                containerColor = MaterialTheme.colorScheme.surface,
                 header = {
                     Spacer(Modifier.height(8.dp))
                     Text(

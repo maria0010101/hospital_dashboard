@@ -4,7 +4,13 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,6 +29,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -61,47 +68,56 @@ fun FilePickScreen(vm: DashboardViewModel) {
         }
     }
 
+    Box(
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding(),
+        contentAlignment = Alignment.TopCenter
+    ) {
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+        Modifier.widthIn(max = 560.dp).fillMaxWidth().verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Spacer(Modifier.height(48.dp))
-        Text("🏥", fontSize = 56.sp)
-        Spacer(Modifier.height(8.dp))
-        Text("醫院營運儀表板", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Text("Android 版", style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.outline)
         Spacer(Modifier.height(24.dp))
+        Surface(
+            Modifier.size(88.dp),
+            shape = MaterialTheme.shapes.extraLarge,
+            color = MaterialTheme.colorScheme.primaryContainer
+        ) {
+            Box(contentAlignment = Alignment.Center) { Text("🏥", fontSize = 44.sp) }
+        }
+        Spacer(Modifier.height(16.dp))
+        Text("醫院營運儀表板", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onBackground)
+        Spacer(Modifier.height(6.dp))
+        InfoChip("Android 版")
+        Spacer(Modifier.height(28.dp))
 
-        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-            Column(Modifier.padding(16.dp)) {
-                Text("📂 選擇業務資料表檔案", fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(8.dp))
-                Text("請由手機中選取「業務資料彙整-1150914.xlsx」資料表檔案。", style = MaterialTheme.typography.bodyMedium)
-                Spacer(Modifier.height(4.dp))
-                Text("檔名減號後的數字為民國年月日(資料更新日期)，例如 1150826 = 民國115年08月26日，系統會自動擷取並顯示於儀表板。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+        PickCard {
+            Text("📂 選擇業務資料表檔案", style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(8.dp))
+            Text("請由手機中選取「業務資料彙整-1150914.xlsx」資料表檔案。", style = MaterialTheme.typography.bodyMedium)
+            Spacer(Modifier.height(6.dp))
+            Text("檔名減號後的數字為民國年月日(資料更新日期)，例如 1150826 = 民國115年08月26日，系統會自動擷取並顯示於儀表板。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
 
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(16.dp))
 
         if (state is UiState.Importing) {
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    CircularProgressIndicator()
-                    Spacer(Modifier.height(12.dp))
-                    Text("匯入中… ${state.index}/${state.total}", fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(4.dp))
-                    Text("工作表：${state.currentSheet}（${state.rowCount} 筆）",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
-                    Spacer(Modifier.height(8.dp))
-                    LinearProgressIndicator(
-                        progress = { state.index.toFloat() / state.total.coerceAtLeast(1) },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text("首次匯入約需數秒，請稍候…", style = MaterialTheme.typography.labelSmall)
-                }
+            PickCard(horizontalAlignment = Alignment.CenterHorizontally) {
+                CircularProgressIndicator()
+                Spacer(Modifier.height(12.dp))
+                Text("匯入中… ${state.index}/${state.total}", style = MaterialTheme.typography.titleSmall)
+                Spacer(Modifier.height(4.dp))
+                Text("工作表：${state.currentSheet}（${state.rowCount} 筆）",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(12.dp))
+                LinearProgressIndicator(
+                    progress = { state.index.toFloat() / state.total.coerceAtLeast(1) },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(8.dp))
+                Text("首次匯入約需數秒，請稍候…", style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.outline)
             }
         } else {
             Button(
@@ -110,7 +126,8 @@ fun FilePickScreen(vm: DashboardViewModel) {
                     "application/octet-stream",
                     "*/*"
                 )) },
-                modifier = Modifier.fillMaxWidth().height(52.dp)
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+                shape = MaterialTheme.shapes.medium
             ) {
                 Text("📁 選擇資料表檔案（.xlsx）", fontWeight = FontWeight.Bold)
             }
@@ -118,37 +135,39 @@ fun FilePickScreen(vm: DashboardViewModel) {
 
         if (pickedName != null && state !is UiState.Importing) {
             Spacer(Modifier.height(16.dp))
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp)) {
-                    Text("已選擇檔案", style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.outline)
-                    Spacer(Modifier.height(4.dp))
-                    Text(pickedName!!, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(8.dp))
-                    val date = FileNameParser.parse(pickedName)
-                    if (date != null) {
-                        Text("📅 資料更新日期：${date.display}", fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary)
-                    } else {
-                        Text("⚠️ 無法從檔名判斷更新日期，請確認格式為「業務資料彙整-YYYYMMDD.xlsx」",
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodySmall)
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    Button(
-                        onClick = { pickedUri?.let { vm.importFromUri(it) } },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("開始匯入並開啟儀表板")
-                    }
+            PickCard {
+                Text("已選擇檔案", style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(4.dp))
+                Text(pickedName!!, style = MaterialTheme.typography.titleSmall)
+                Spacer(Modifier.height(10.dp))
+                val date = FileNameParser.parse(pickedName)
+                if (date != null) {
+                    InfoChip("📅 資料更新日期：${date.display}", highlighted = true)
+                } else {
+                    Text("⚠️ 無法從檔名判斷更新日期，請確認格式為「業務資料彙整-YYYYMMDD.xlsx」",
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall)
+                }
+                Spacer(Modifier.height(14.dp))
+                Button(
+                    onClick = { pickedUri?.let { vm.importFromUri(it) } },
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    shape = MaterialTheme.shapes.medium
+                ) {
+                    Text("開始匯入並開啟儀表板", fontWeight = FontWeight.Bold)
                 }
             }
         }
 
         if (state is UiState.ImportError) {
             Spacer(Modifier.height(16.dp))
-            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
-                Column(Modifier.padding(16.dp)) {
+            Card(
+                Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.large,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
+            ) {
+                Column(Modifier.padding(18.dp)) {
                     Text("❌ 匯入失敗", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onErrorContainer)
                     Spacer(Modifier.height(4.dp))
                     Text(state.message, color = MaterialTheme.colorScheme.onErrorContainer,
@@ -168,12 +187,29 @@ fun FilePickScreen(vm: DashboardViewModel) {
             }
         }
 
-        Spacer(Modifier.height(24.dp))
-        HorizontalDivider()
+        Spacer(Modifier.height(28.dp))
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Spacer(Modifier.height(12.dp))
-        Text("匯入後資料儲存於本機，無需網路連線。",
+        Text("🔒 匯入後資料儲存於本機，無需網路連線。",
             style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline,
             textAlign = TextAlign.Center)
+    }
+    }
+}
+
+/** 選檔畫面卡片：白底(深色模式為深藍灰)＋細框線，與儀表板卡片風格一致。 */
+@Composable
+private fun PickCard(
+    horizontalAlignment: Alignment.Horizontal = Alignment.Start,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Surface(
+        Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Column(Modifier.padding(18.dp), horizontalAlignment = horizontalAlignment, content = content)
     }
 }
 

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -43,7 +44,9 @@ fun main() = application {
         title = "🏥 醫院營運業務儀表板"
     ) {
         HospitalDashboardDesktopTheme(darkTheme = isDarkMode, paletteIndex = paletteIndex) {
-            BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+            // Surface 同時提供主題背景與文字顏色(LocalContentColor)，深色模式下文字不會維持黑色
+            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            BoxWithConstraints(Modifier.fillMaxSize()) {
                 val baseDensity = LocalDensity.current
                 val scale = FONT_SCALE_MULTIPLIERS.getOrElse(fontScaleLevel) { 1f }
                 val size = when {
@@ -61,6 +64,7 @@ fun main() = application {
                         else -> FilePickScreen(vm, state)
                     }
                 }
+            }
             }
         }
     }

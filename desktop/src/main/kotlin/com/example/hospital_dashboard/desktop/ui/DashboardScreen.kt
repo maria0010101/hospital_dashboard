@@ -2,7 +2,10 @@ package com.example.hospital_dashboard.desktop.ui
 
 import com.example.hospital_dashboard.desktop.theme.positiveTextColor
 import com.example.hospital_dashboard.desktop.theme.negativeTextColor
+import com.example.hospital_dashboard.desktop.theme.financeAccentColor
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -16,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -44,11 +48,12 @@ fun DashboardScreen(vm: DesktopViewModel, state: UiState.Ready) {
     Scaffold(
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
                 title = {
                     Column {
                         Text(
-                            "🏥 醫院營運儀表板 (桌面版)",
-                            fontWeight = FontWeight.Bold,
+                            "醫院營運儀表板",
+                            style = MaterialTheme.typography.titleLarge,
                             maxLines = 1
                         )
                         Text(
@@ -59,19 +64,35 @@ fun DashboardScreen(vm: DesktopViewModel, state: UiState.Ready) {
                         )
                     }
                 },
-                actions = {}
+                navigationIcon = {
+                    Surface(
+                        modifier = Modifier.padding(start = 12.dp, end = 4.dp).size(40.dp),
+                        shape = MaterialTheme.shapes.medium,
+                        color = MaterialTheme.colorScheme.primaryContainer
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text("🏥", style = MaterialTheme.typography.titleMedium)
+                        }
+                    }
+                },
+                actions = {
+                    FilledTonalButton(onClick = { showFilters = true }) { Text("⚙ 篩選") }
+                    Spacer(Modifier.width(8.dp))
+                    OutlinedButton(onClick = { vm.backToFilePick() }) { Text("🔄 更換資料") }
+                    Spacer(Modifier.width(12.dp))
+                }
             )
-        }
+        },
+        containerColor = MaterialTheme.colorScheme.background
     ) { padding ->
+        Column(Modifier.padding(padding).fillMaxSize()) {
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Row(
-            Modifier.padding(padding).fillMaxSize()
+            Modifier.fillMaxSize()
         ) {
             NavigationRail(
                 modifier = Modifier.width(96.dp),
-                header = {
-                    Spacer(Modifier.height(8.dp))
-                    Text("🏥", style = MaterialTheme.typography.titleLarge)
-                }
+                containerColor = MaterialTheme.colorScheme.surface
             ) {
                 Spacer(Modifier.height(12.dp))
                 DASHBOARD_TABS.forEachIndexed { i, t ->
@@ -84,15 +105,8 @@ fun DashboardScreen(vm: DesktopViewModel, state: UiState.Ready) {
                         label = { Text(label, maxLines = 1) }
                     )
                 }
-                Spacer(Modifier.weight(1f))
-                TextButton(onClick = { showFilters = true }) {
-                    Text("⚙ 篩選", maxLines = 1, style = MaterialTheme.typography.labelSmall)
-                }
-                TextButton(onClick = { vm.backToFilePick() }) {
-                    Text("🔄 更換", maxLines = 1, style = MaterialTheme.typography.labelSmall)
-                }
-                Spacer(Modifier.height(12.dp))
             }
+            VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
             Column(
                 Modifier.weight(1f).fillMaxHeight()
@@ -108,6 +122,7 @@ fun DashboardScreen(vm: DesktopViewModel, state: UiState.Ready) {
                     }
                 }
             }
+        }
         }
     }
 
@@ -128,77 +143,111 @@ fun DashboardScreen(vm: DesktopViewModel, state: UiState.Ready) {
 }
 
 // ── KPI 列 ──
-private data class KpiDef(val title: String, val value: Double, val delta: Double?, val fmt: (Double) -> String)
+/** KPI 分類，決定卡片左側強調色。 */
+private enum class KpiGroup { OPD, IPD, SERVICE, FINANCE }
+
+private data class KpiDef(
+    val title: String,
+    val value: Double?,
+    val prior: Double?,
+    val fmt: (Double) -> String,
+    val group: KpiGroup,
+    /** 比率型指標：與去年比較採百分點差(pp)。 */
+    val pp: Boolean = false
+) {
+    val delta: Double?
+        get() = when {
+            value == null || prior == null -> null
+            pp -> value - prior
+            prior == 0.0 -> null
+            else -> (value - prior) / prior * 100
+        }
+}
 
 @Composable
+private fun KpiGroup.accent(): Color = when (this) {
+    KpiGroup.OPD -> MaterialTheme.colorScheme.primary
+    KpiGroup.IPD -> MaterialTheme.colorScheme.tertiary
+    KpiGroup.SERVICE -> MaterialTheme.colorScheme.secondary
+    KpiGroup.FINANCE -> financeAccentColor()
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
 private fun KpiRow(vm: DesktopViewModel) {
+    val filters by vm.filters.collectAsState()
+    val excludeVaccine = filters.excludeVaccine
     val month by produceState<Pair<String, String>?>(null) {
         value = withContext(Dispatchers.IO) { vm.repo.latestMonth() }
     }
-    val cur by produceState<KpiSet?>(null, month) {
+    // 門診／急診人次與初診率依「排除疫苗施打人次」開關切換口徑；其他指標不受影響。
+    val cur by produceState<KpiSet?>(null, month, excludeVaccine) {
         value = month?.let { (y, m) ->
-            withContext(Dispatchers.IO) { vm.repo.kpiForMonth(y, m) }
+            withContext(Dispatchers.IO) { vm.repo.kpiForMonth(y, m, excludeVaccine) }
         }
     }
-    val prev by produceState<KpiSet?>(null, month) {
+    val prev by produceState<KpiSet?>(null, month, excludeVaccine) {
         value = month?.let { (y, m) ->
             val py = y.toIntOrNull()?.minus(1)?.toString()
-            if (py != null) withContext(Dispatchers.IO) { vm.repo.kpiForMonth(py, m) } else null
+            if (py != null) withContext(Dispatchers.IO) { vm.repo.kpiForMonth(py, m, excludeVaccine) } else null
         }
     }
     val k = cur ?: return
     val m = month
+    val p = prev
     var selectedMetric by remember { mutableStateOf<KpiDef?>(null) }
 
-    fun delta(c: Double, p: Double?): Double? =
-        if (p == null || p == 0.0) null else (c - p) / p * 100
-
     val defs = listOf(
-        KpiDef("門診人次", k.opd, delta(k.opd, prev?.opd), Fmt::compact),
-        KpiDef("急診人次", k.er, delta(k.er, prev?.er), Fmt::compact),
-        KpiDef("總診次", k.sessions, delta(k.sessions, prev?.sessions), Fmt::compact),
-        KpiDef("住院人次", k.ipdAdm, delta(k.ipdAdm, prev?.ipdAdm), Fmt::compact),
-        KpiDef("住院人日", k.ipdDays, delta(k.ipdDays, prev?.ipdDays), Fmt::compact),
-        KpiDef("總佔床率(實開病床)", k.occ, if (prev?.occ != null) k.occ - prev!!.occ else null, Fmt::percent),
-        KpiDef("院外門診", k.offsite, delta(k.offsite, prev?.offsite), Fmt::compact),
-        KpiDef("洗腎人次", k.dialysis, delta(k.dialysis, prev?.dialysis), Fmt::compact),
-        KpiDef("健檢人次", k.checkup, delta(k.checkup, prev?.checkup), Fmt::compact),
-        KpiDef("總收入", k.incomeTotal, delta(k.incomeTotal, prev?.incomeTotal), Fmt::money),
-        KpiDef("自費收入", k.incomeSelf, delta(k.incomeSelf, prev?.incomeSelf), Fmt::money)
+        KpiDef("門診人次", k.opd, p?.opd, Fmt::compact, KpiGroup.OPD),
+        KpiDef("急診人次", k.er, p?.er, Fmt::compact, KpiGroup.OPD),
+        KpiDef(DashboardRepo.FIRST_VISIT_RATE_METRIC, k.firstVisitRate, p?.firstVisitRate, Fmt::percent, KpiGroup.OPD, pp = true),
+        KpiDef("總診次", k.sessions, p?.sessions, Fmt::compact, KpiGroup.OPD),
+        KpiDef("住院人次", k.ipdAdm, p?.ipdAdm, Fmt::compact, KpiGroup.IPD),
+        KpiDef("住院人日", k.ipdDays, p?.ipdDays, Fmt::compact, KpiGroup.IPD),
+        KpiDef("總佔床率(實開病床)", k.occ, p?.occ, Fmt::percent, KpiGroup.IPD, pp = true),
+        KpiDef("院外門診", k.offsite, p?.offsite, Fmt::compact, KpiGroup.SERVICE),
+        KpiDef("洗腎人次", k.dialysis, p?.dialysis, Fmt::compact, KpiGroup.SERVICE),
+        KpiDef("健檢人次", k.checkup, p?.checkup, Fmt::compact, KpiGroup.SERVICE),
+        KpiDef("總收入", k.incomeTotal, p?.incomeTotal, Fmt::money, KpiGroup.FINANCE),
+        KpiDef("自費收入", k.incomeSelf, p?.incomeSelf, Fmt::money, KpiGroup.FINANCE)
     )
 
-    Card(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
-        Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+        Column(Modifier.padding(16.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                FlowRow(
+                    Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        "全院營運概況",
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.align(Alignment.CenterVertically)
+                    )
+                    InfoChip("最新月份 ${m?.let { formatMonth(it.first, it.second) } ?: "載入中..."}")
+                    if (excludeVaccine) InfoChip("門急診人次已排除疫苗施打", highlighted = true)
+                }
                 Text(
-                    "📌 全院營運概況 ｜ 最新月份：${m?.let { formatMonth(it.first, it.second) } ?: "載入中..."}",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Text(
-                    "點擊指標查看各院區與近三個月明細 ▸",
+                    "點擊指標查看各院區明細",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.outline
                 )
             }
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(12.dp))
             BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val columns = (maxWidth / 170.dp).toInt().coerceIn(1, 5)
+                val columns = (maxWidth / 176.dp).toInt().coerceIn(2, 6)
                 SelectionContainer {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         defs.chunked(columns).forEach { group ->
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 group.forEach { d ->
-                                    KpiCard(d, Modifier.weight(1f).clickable { selectedMetric = d })
+                                    KpiCard(d, Modifier.weight(1f), onClick = { selectedMetric = d })
                                 }
                                 repeat(columns - group.size) { Spacer(Modifier.weight(1f)) }
                             }
@@ -210,7 +259,8 @@ private fun KpiRow(vm: DesktopViewModel) {
     }
 
     if (selectedMetric != null && m != null) {
-        BranchSummarySheet(vm, m.first, m.second, selectedMetric!!, onDismiss = { selectedMetric = null })
+        BranchSummarySheet(vm, m.first, m.second, selectedMetric!!, excludeVaccine,
+            onDismiss = { selectedMetric = null })
     }
 }
 
@@ -226,10 +276,11 @@ private fun BranchSummarySheet(
     year: String,
     month: String,
     metric: KpiDef,
+    excludeVaccine: Boolean,
     onDismiss: () -> Unit
 ) {
-    val stats by produceState<List<DashboardRepo.BranchKpiDetail>>(emptyList(), year, month, metric.title) {
-        value = withContext(Dispatchers.IO) { vm.repo.branchKpiDetails(year, month, metric.title) }
+    val stats by produceState<List<DashboardRepo.BranchKpiDetail>>(emptyList(), year, month, metric.title, excludeVaccine) {
+        value = withContext(Dispatchers.IO) { vm.repo.branchKpiDetails(year, month, metric.title, excludeVaccine) }
     }
     val priorY = year.toIntOrNull()?.minus(1)?.toString() ?: year
 
@@ -244,7 +295,8 @@ private fun BranchSummarySheet(
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    "與去年同期 ${priorY}年${month}月 比較",
+                    "與去年同期 ${priorY}年${month}月 比較" +
+                        if (excludeVaccine && metric.group == KpiGroup.OPD && metric.title != "總診次") "｜已排除疫苗施打人次" else "",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.outline
                 )
@@ -259,11 +311,14 @@ private fun BranchSummarySheet(
 
 @Composable
 private fun BranchKpiCard(s: DashboardRepo.BranchKpiDetail, metric: KpiDef) {
-    Card(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+    OutlinedCard(
+        Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+    ) {
         SelectionContainer {
-            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("🏢 ${s.branch}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                val pp = metric.title.contains("佔床率")
+                val pp = metric.pp
                 val fmt = if (pp) Fmt::percent else Fmt::int
                 val unit = if (metric.title.contains("收入")) " 元" else ""
                 fun display(value: Double?): String = value?.let { fmt(it) + unit } ?: "—"
@@ -348,31 +403,44 @@ private fun MetricLine(
 }
 
 @Composable
-private fun KpiCard(d: KpiDef, modifier: Modifier = Modifier) {
-    Card(
-        modifier,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+private fun KpiCard(d: KpiDef, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val accent = d.group.accent()
+    Surface(
+        onClick = onClick,
+        modifier = modifier,
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
-        Column(
-            Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(d.title, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(2.dp))
-            Text(d.fmt(d.value), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(2.dp))
-            val isPp = d.title.contains("佔床率")
-            if (d.delta != null) {
-                val up = d.delta >= 0
+        Row(Modifier.height(IntrinsicSize.Min)) {
+            Box(Modifier.width(4.dp).fillMaxHeight().background(accent))
+            Column(Modifier.padding(start = 12.dp, end = 10.dp, top = 10.dp, bottom = 10.dp)) {
                 Text(
-                    (if (up) "▲ " else "▼ ") +
-                        (if (isPp) String.format("%+.1fpp", d.delta) else String.format("%+.1f%%", d.delta)),
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = if (up) positiveTextColor() else negativeTextColor()
+                    d.title,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
-            } else {
-                Text("—", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    d.value?.let(d.fmt) ?: "—",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1
+                )
+                Spacer(Modifier.height(6.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    DeltaPill(d.delta, d.pp)
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        "去年 ${d.prior?.let(d.fmt) ?: "—"}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.outline,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
     }

@@ -51,8 +51,13 @@ data class KpiSet(
     val opd: Double, val er: Double, val sessions: Double,
     val ipdAdm: Double, val ipdDays: Double, val occ: Double,
     val offsite: Double, val dialysis: Double, val checkup: Double,
-    val incomeTotal: Double, val incomeSelf: Double
+    val incomeTotal: Double, val incomeSelf: Double,
+    /** 初診人次(first_visit_count)；排除疫苗時已扣除初診疫苗施打人次。 */
+    val firstVisit: Double = 0.0
 ) {
+    /** 初診率(%)＝初診人次 ÷ 門診人次 × 100；門診人次為 0 時回傳 null。 */
+    val firstVisitRate: Double? get() = if (opd > 0.0) firstVisit / opd * 100.0 else null
+
     companion object { val EMPTY = KpiSet(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0) }
 }
 

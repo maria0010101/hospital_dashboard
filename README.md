@@ -1,20 +1,20 @@
 # 醫院營運儀表板（Hospital Operations Dashboard）
 
-[![版本 0.8.4](https://img.shields.io/badge/version-0.8.4-blue)](https://github.com/maria0010101/hospital_dashboard/releases/tag/v0.8.4)
-[![平台 Android｜Windows](https://img.shields.io/badge/platform-Android%20%7C%20Windows-green)](https://github.com/maria0010101/hospital_dashboard/releases/tag/v0.8.4)
+[![版本 0.8.5](https://img.shields.io/badge/version-0.8.5-blue)](https://github.com/maria0010101/hospital_dashboard/releases/tag/v0.8.5)
+[![平台 Android｜Windows](https://img.shields.io/badge/platform-Android%20%7C%20Windows-green)](https://github.com/maria0010101/hospital_dashboard/releases/tag/v0.8.5)
 
 以本機 Excel 業務報表建立醫院營運儀表板，提供 **Android 手機／平板**與 **Windows 桌面版**。匯入後可離線瀏覽 KPI、趨勢、院區比較及多層明細；AI 分析是選用功能，是否需要網路取決於所選 AI 服務。兩平台共用工作表定義、資料查詢與指標計算，分別實作檔案讀取、資料庫及適合螢幕尺寸的介面。
 
 ## 下載與開始使用
 
-目前版本為 **0.8.4**，所有安裝檔均收錄於 [GitHub Release](https://github.com/maria0010101/hospital_dashboard/releases/tag/v0.8.4)。
+目前版本為 **0.8.5**，所有安裝檔均收錄於 [GitHub Release](https://github.com/maria0010101/hospital_dashboard/releases/tag/v0.8.5)。
 
 | 平台 | 安裝檔 |
 | --- | --- |
-| Android | [下載 APK](https://github.com/maria0010101/hospital_dashboard/releases/download/v0.8.4/hospital_dashboard_v0.8.4.apk)（Android 7.0／API 24 起） |
-| Windows 安裝版 | [EXE](https://github.com/maria0010101/hospital_dashboard/releases/download/v0.8.4/HospitalDashboard-0.8.4.exe) 或 [MSI](https://github.com/maria0010101/hospital_dashboard/releases/download/v0.8.4/HospitalDashboard-0.8.4.msi) |
-| Windows 免安裝版 | [Portable ZIP](https://github.com/maria0010101/hospital_dashboard/releases/download/v0.8.4/HospitalDashboard-windows-x64-portable.zip) |
-| 檔案校驗 | [SHA256SUMS.txt](https://github.com/maria0010101/hospital_dashboard/releases/download/v0.8.4/SHA256SUMS.txt) |
+| Android | [下載 APK](https://github.com/maria0010101/hospital_dashboard/releases/download/v0.8.5/hospital_dashboard_v0.8.5.apk)（Android 7.0／API 24 起） |
+| Windows 安裝版 | [EXE](https://github.com/maria0010101/hospital_dashboard/releases/download/v0.8.5/HospitalDashboard-0.8.5.exe) 或 [MSI](https://github.com/maria0010101/hospital_dashboard/releases/download/v0.8.5/HospitalDashboard-0.8.5.msi) |
+| Windows 免安裝版 | [Portable ZIP](https://github.com/maria0010101/hospital_dashboard/releases/download/v0.8.5/HospitalDashboard-windows-x64-portable.zip) |
+| 檔案校驗 | [SHA256SUMS.txt](https://github.com/maria0010101/hospital_dashboard/releases/download/v0.8.5/SHA256SUMS.txt) |
 
 1. 安裝應用程式；Windows 免安裝版請解壓縮 ZIP 後執行程式。
 2. 在程式內選取**符合本專案工作表結構**的本機 `.xlsx` 業務報表。程式會將資料匯入裝置上的 SQLite 資料庫，原始活頁簿不會因此被改寫。
@@ -27,8 +27,10 @@
 
 ### 全院 KPI 與資料口徑
 
-頂部提供 **11 項 KPI**：門診人次、急診人次、總診次、住院人次、住院人日、總佔床率（實開病床）、院外門診、洗腎人次、健檢人次、總收入與自費收入。點擊單一指標，只展開該項的各院區明細，包含本月數據、去年同月、近三個月變化，以及今年與去年各自 **1 月至當月**的累計和差異。
+頂部提供 **12 項 KPI**：門診人次、急診人次、初診率、總診次、住院人次、住院人日、總佔床率（實開病床）、院外門診、洗腎人次、健檢人次、總收入與自費收入。點擊單一指標，只展開該項的各院區明細，包含本月數據、去年同月、近三個月變化，以及今年與去年各自 **1 月至當月**的累計和差異。
 
+- **初診率**＝初診人次 ÷ 門診人次 × 100%；院區明細與年度累計同樣先各自加總初診與門診人次再相除，與去年比較以百分點（pp）表示。
+- 「門急診」分頁的 **排除疫苗施打人次** 開關也套用於頂部的門診人次、急診人次與初診率（分子與分母皆扣除），以及點擊後的院區明細；總診次與其他指標不受影響。
 - **總佔床率（實開病床）**＝納入病床的住院人日合計 ÷ 實際床日數合計 × 100%；排除病床大類「其他」與「產後（小孩）」。累計佔床率也先各自加總人日及床日，再相除，**不平均各月份百分比**。
 - **總收入／自費收入**由營運管理指標中的門診與住院收入欄位加總。「其他」分頁的各院區收入累計圖以選定的最新月份為截止點；去年同期也只累計到**去年同一月份**，不使用去年全年金額。
 - 不同圖表可能有各自的篩選與統計口徑；以上公式特指頂部 KPI 與對應的院區明細。
@@ -78,6 +80,7 @@ Android Release APK 目前沿用專案既有的 debug keystore 簽章設定。Wi
 
 ## 版本摘要
 
+- **[0.8.5](https://github.com/maria0010101/hospital_dashboard/releases/tag/v0.8.5)**：全院營運概況新增「初診率」（初診人次 ÷ 門診人次），共 12 項 KPI；「排除疫苗施打人次」開關同步套用於頂部門診、急診人次與初診率及院區明細；介面全面改版（新配色、字型層級、圓角卡片、KPI 分類色條與漲跌標示），並修正選檔畫面深色模式配色與狀態列圖示顏色。
 - **[0.8.4](https://github.com/maria0010101/hospital_dashboard/releases/tag/0.8.4)**：Windows 桌面版同步實現文字選取複製（全院 KPI、圖表明細卡片、下鑽展開、表格全面支援滑鼠選取與複製文字）與圖表匯出功能（匯出 JPEG 圖片、圖表分析模板 Markdown 文字報告、AI 混淆深度分析報告）；全平台通過 JVM 運作與測試。
 - **[0.8.3](https://github.com/maria0010101/hospital_dashboard/releases/tag/0.8.3)**：放大圖表右上角新增匯出功能（匯出 JPEG 圖片、圖表分析模板 Markdown 文字報告、AI 混淆深度分析報告）；全院 KPI、圖表明細與多層展開資料全面支援滑鼠選取與長按文字複製。
 - **[0.8.2](https://github.com/maria0010101/hospital_dashboard/releases/tag/0.8.2)**：11 項 KPI、加權總佔床率及同月累計比較、收入同比區間修正、深色放大圖表文字修正。

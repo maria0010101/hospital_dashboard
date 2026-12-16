@@ -3,7 +3,11 @@ package com.example.hospital_dashboard
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
@@ -34,7 +38,16 @@ class MainActivity : ComponentActivity() {
             val vm: DashboardViewModel = viewModel()
             val isDarkMode by vm.isDarkMode.collectAsState()
             val paletteIndex by vm.paletteIndex.collectAsState()
+            // 狀態列／導覽列圖示顏色跟隨 App 內的深色模式設定，而非系統設定
+            LaunchedEffect(isDarkMode) {
+                val transparent = android.graphics.Color.TRANSPARENT
+                val style = if (isDarkMode) SystemBarStyle.dark(transparent)
+                    else SystemBarStyle.light(transparent, transparent)
+                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+            }
             Hospital_dashboardTheme(darkTheme = isDarkMode, paletteIndex = paletteIndex) {
+              // 最外層 Surface 提供主題背景色與文字顏色，避免透出淺色視窗背景
+              Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                 val fontScaleLevel by vm.fontScaleLevel.collectAsState()
                 val fontMultiplier = DashboardViewModel.FONT_SCALE_MULTIPLIERS.getOrElse(fontScaleLevel) { 1.0f }
                 val baseDensity = LocalDensity.current
@@ -64,6 +77,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
+              }
             }
         }
     }

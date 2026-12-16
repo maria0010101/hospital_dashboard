@@ -55,13 +55,13 @@ class KpiYtdRegressionTest {
         try {
             DriverManager.getConnection("jdbc:sqlite:${file.absolutePath}").use { conn ->
                 conn.createStatement().use { s ->
-                    s.execute("CREATE TABLE outpatient_service(year TEXT, month TEXT, branch_name TEXT, opd_visit_count TEXT, er_visit TEXT, total_clinic_sessions TEXT)")
+                    s.execute("CREATE TABLE outpatient_service(year TEXT, month TEXT, branch_name TEXT, opd_visit_count TEXT, er_visit TEXT, total_clinic_sessions TEXT, first_visit_count TEXT)")
                     s.execute("CREATE TABLE inpatient_service(year TEXT, month TEXT, branch_name TEXT, admission_count TEXT, admission_days TEXT)")
                     s.execute("CREATE TABLE bed_type_service(year TEXT, month TEXT, branch_name TEXT, major_category TEXT, admission_days TEXT, actual_bed_days TEXT)")
                     s.execute("CREATE TABLE offsite_clinic_service(year TEXT, month TEXT, branch_name TEXT, total TEXT)")
                     s.execute("CREATE TABLE accounting_report(year TEXT, month TEXT, branch_name TEXT, dialysis_count TEXT, opd_checkup_count TEXT, admission_checkup_count TEXT)")
                     s.execute("CREATE TABLE ops_management_indicators(year TEXT, month TEXT, branch_name TEXT, total_income_opd TEXT, total_income_admission TEXT, self_pay_income_opd TEXT, self_pay_income_admission TEXT)")
-                    s.execute("INSERT INTO outpatient_service VALUES('115','8','甲院區','1','1','1')")
+                    s.execute("INSERT INTO outpatient_service VALUES('115','8','甲院區','1','1','1','0')")
                     s.execute("INSERT INTO bed_type_service VALUES('115','1','甲院區','一般','20','100')")
                     s.execute("INSERT INTO bed_type_service VALUES('115','8','甲院區','一般','40','50')")
                     s.execute("INSERT INTO bed_type_service VALUES('115','8','乙院區','一般','10','100')")

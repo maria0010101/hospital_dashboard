@@ -107,15 +107,22 @@ fun FilePickScreen(vm: DesktopViewModel, state: UiState) {
                 Card(
                     modifier = Modifier.widthIn(max = 540.dp).padding(24.dp),
                     shape = RoundedCornerShape(20.dp),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                 ) {
                     Column(
                         modifier = Modifier.padding(36.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(20.dp)
                     ) {
-                        Text("🏥", fontSize = 48.sp)
+                        Surface(
+                            Modifier.size(84.dp),
+                            shape = MaterialTheme.shapes.extraLarge,
+                            color = MaterialTheme.colorScheme.primaryContainer
+                        ) {
+                            Box(contentAlignment = Alignment.Center) { Text("🏥", fontSize = 42.sp) }
+                        }
                         Text(
                             "醫院營運業務儀表板",
                             style = MaterialTheme.typography.headlineSmall,

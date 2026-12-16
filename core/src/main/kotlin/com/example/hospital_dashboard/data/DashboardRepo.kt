@@ -187,21 +187,39 @@ class DashboardRepo(private val db: HospitalDb) {
         return (r[0]?.toString() ?: "") to (r[1]?.toString() ?: "")
     }
 
-    /** 單一月份 KPI(僅 year/month 條件，不套用任何篩選)。 */
-    fun kpiForMonth(year: String, month: String): KpiSet {
+    /**
+     * 單一月份 KPI(僅 year/month 條件，不套用院區／科別等篩選)。
+     * @param excludeVaccine 依「排除疫苗施打人次」開關，門診／急診／初診人次改由 [opdBaseCte] 扣除疫苗施打人次；
+     *                       其餘指標(含總診次)不受影響。
+     */
+    fun kpiForMonth(year: String, month: String, excludeVaccine: Boolean = false): KpiSet {
         fun sumT(t: String, col: String): Double =
             db.queryDouble(
                 "SELECT SUM(CAST($col AS REAL)) FROM $t WHERE year=? AND month=?",
                 arrayOf(year, month)
             ) ?: 0.0
+        val opdRow = if (excludeVaccine) {
+            db.query(
+                "${opdBaseCte("year=? AND month=?")}\n" +
+                    "SELECT SUM(opd_visit_count), SUM(er_visit), SUM(first_visit_count) FROM opd_base",
+                arrayOf(year, month)
+            )
+        } else {
+            db.query(
+                "SELECT SUM(CAST(opd_visit_count AS REAL)), SUM(CAST(er_visit AS REAL)), " +
+                    "SUM(CAST(first_visit_count AS REAL)) FROM outpatient_service WHERE year=? AND month=?",
+                arrayOf(year, month)
+            )
+        }.firstOrNull()
         val occ = (db.queryDouble(
             """SELECT ${bedActualOccSql()} FROM bed_type_service
                WHERE $KPI_BED_EXCLUDE_MAJOR_SQL AND year=? AND month=?""",
             arrayOf(year, month)
         ) ?: 0.0) * 100.0
         return KpiSet(
-            opd = sumT("outpatient_service", "opd_visit_count"),
-            er = sumT("outpatient_service", "er_visit"),
+            opd = num(opdRow?.getOrNull(0)) ?: 0.0,
+            er = num(opdRow?.getOrNull(1)) ?: 0.0,
+            firstVisit = num(opdRow?.getOrNull(2)) ?: 0.0,
             sessions = sumT("outpatient_service", "total_clinic_sessions"),
             ipdAdm = sumT("inpatient_service", "admission_count"),
             ipdDays = sumT("inpatient_service", "admission_days"),
@@ -258,13 +276,21 @@ class DashboardRepo(private val db: HospitalDb) {
         val priorYtd: Double?
     )
 
-    fun branchKpiDetails(year: String, month: String, metric: String): List<BranchKpiDetail> {
+    /**
+     * @param excludeVaccine 僅影響門診人次、急診人次與初診率(分子分母皆扣除疫苗施打人次)。
+     */
+    fun branchKpiDetails(
+        year: String, month: String, metric: String, excludeVaccine: Boolean = false
+    ): List<BranchKpiDetail> {
         val y = year.toIntOrNull() ?: return emptyList()
         val m = month.toIntOrNull() ?: return emptyList()
         // 僅使用白名單中的固定 SQL，指標名稱不會成為 SQL 輸入。
         val (table, expression) = when (metric) {
             "門診人次" -> "outpatient_service" to "SUM(CAST(opd_visit_count AS REAL))"
             "急診人次" -> "outpatient_service" to "SUM(CAST(er_visit AS REAL))"
+            // 比率：先各自加總初診與門診人次再相除，不平均各月／各院區百分比。
+            FIRST_VISIT_RATE_METRIC -> "outpatient_service" to
+                "SUM(CAST(first_visit_count AS REAL)) / NULLIF(SUM(CAST(opd_visit_count AS REAL)), 0)"
             "總診次" -> "outpatient_service" to "SUM(CAST(total_clinic_sessions AS REAL))"
             "住院人次" -> "inpatient_service" to "SUM(CAST(admission_count AS REAL))"
             "住院人日" -> "inpatient_service" to "SUM(CAST(admission_days AS REAL))"
@@ -280,16 +306,21 @@ class DashboardRepo(private val db: HospitalDb) {
             else -> return emptyList()
         }
         val isOccupancy = table == "bed_type_service"
+        val isRatio = isOccupancy || metric == FIRST_VISIT_RATE_METRIC
+        val useVaccineCte = excludeVaccine && table == "outpatient_service"
         val months = listOf(monthBack(y, m, 2), monthBack(y, m, 1), y to m, (y - 1) to m)
         val (condition, params) = ymInCond(months)
         val extra = if (isOccupancy) " AND $KPI_BED_EXCLUDE_MAJOR_SQL" else ""
+        // 排除疫苗時改由 opd_base(已扣除疫苗人次)取數，條件移入 CTE 內的 outpatient_service 篩選。
+        fun select(columns: String, where: String, groupBy: String): String =
+            if (useVaccineCte) "${opdBaseCte(where)}\nSELECT $columns FROM opd_base GROUP BY $groupBy"
+            else "SELECT $columns FROM $table WHERE $where$extra GROUP BY $groupBy"
         val rows = db.query(
-            "SELECT branch_name, year, month, $expression FROM $table WHERE $condition$extra " +
-                "GROUP BY branch_name, year, month", params
+            select("branch_name, year, month, $expression", condition, "branch_name, year, month"), params
         )
         val ytdRows = db.query(
-            "SELECT branch_name, year, $expression FROM $table WHERE year IN (?,?) " +
-                "AND CAST(month AS INTEGER) BETWEEN 1 AND ?$extra GROUP BY branch_name, year",
+            select("branch_name, year, $expression",
+                "year IN (?,?) AND CAST(month AS INTEGER) BETWEEN 1 AND ?", "branch_name, year"),
             arrayOf(y.toString(), (y - 1).toString(), m)
         )
         val ytdByBranchYear = ytdRows.associate { (it[0]?.toString().orEmpty() to it[1]?.toString().orEmpty()) to num(it[2]) }
@@ -298,12 +329,12 @@ class DashboardRepo(private val db: HospitalDb) {
             if (branch.isBlank()) return@mapNotNull null
             fun at(key: Pair<Int, Int>): Double? = values.firstOrNull {
                 it[1]?.toString()?.toIntOrNull() == key.first && it[2]?.toString()?.toIntOrNull() == key.second
-            }?.let { num(it[3])?.times(if (isOccupancy) 100.0 else 1.0) }
+            }?.let { num(it[3])?.times(if (isRatio) 100.0 else 1.0) }
             val current = at(y to m) ?: return@mapNotNull null
             BranchKpiDetail(
                 branch, current, at((y - 1) to m), months.take(3).map(::at),
-                ytdByBranchYear[branch to y.toString()]?.times(if (isOccupancy) 100.0 else 1.0),
-                ytdByBranchYear[branch to (y - 1).toString()]?.times(if (isOccupancy) 100.0 else 1.0)
+                ytdByBranchYear[branch to y.toString()]?.times(if (isRatio) 100.0 else 1.0),
+                ytdByBranchYear[branch to (y - 1).toString()]?.times(if (isRatio) 100.0 else 1.0)
             )
         }.sortedByDescending { it.value }
     }
@@ -3845,6 +3876,9 @@ class DashboardRepo(private val db: HospitalDb) {
     fun occupancyColor(pct: Double): Long = Companion.occupancyColor(pct)
 
     companion object {
+        /** 頂部 KPI「初診率」名稱，同時作為 [branchKpiDetails] 的指標鍵。 */
+        const val FIRST_VISIT_RATE_METRIC = "初診率"
+
         /** 全院 KPI 僅排除指定的兩個大類別，不套用其他病床圖表的擴大排除規則。 */
         const val KPI_BED_EXCLUDE_MAJOR_SQL =
             "(major_category IS NULL OR TRIM(major_category) NOT IN ('其他', '產後（小孩）', '產後(小孩)'))"
