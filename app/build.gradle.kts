@@ -13,8 +13,8 @@ android {
         applicationId = "com.example.hospital_dashboard"
         minSdk = 24
         targetSdk = 37
-        versionCode = 16
-        versionName = "0.8.5"
+        versionCode = 17
+        versionName = "0.8.6"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

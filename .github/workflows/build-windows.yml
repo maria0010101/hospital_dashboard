@@ -68,10 +68,13 @@ jobs:
           path: dist/*
           if-no-files-found: warn
 
-      - name: Release Assets (On Tag)
+      # 本 repo 啟用不可變 Release：發布後無法再附加檔案。
+      # 因此 CI 只建立「草稿」Release，待本機補上 Android APK 與 SHA256SUMS.txt 後再手動發布。
+      - name: Release Assets (On Tag, as Draft)
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
+          draft: true
           files: dist/*
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
